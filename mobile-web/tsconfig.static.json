@@ -1,0 +1,13 @@
+{
+  "extends": "./tsconfig.json",
+  "exclude": [
+    "node_modules",
+    "build",
+    "db",
+    "drizzle",
+    "drizzle.config.ts",
+    "examples",
+    "vite.config.ts",
+    "worker"
+  ]
+}

@@ -1,0 +1,938 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Go2 本地遥控</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #070b12;
+        --panel: #101722;
+        --panel-2: #151e2c;
+        --line: #263449;
+        --text: #eef5ff;
+        --muted: #8ca0ba;
+        --cyan: #38d9c5;
+        --green: #57e389;
+        --amber: #ffc857;
+        --red: #ff5d67;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background:
+          radial-gradient(circle at 15% 0%, #12304a 0, transparent 34rem),
+          radial-gradient(circle at 100% 100%, #17223f 0, transparent 38rem),
+          var(--bg);
+        color: var(--text);
+        font: 15px/1.5 ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      }
+      button { font: inherit; }
+      .shell { width: min(1120px, calc(100% - 32px)); margin: 0 auto; padding: 28px 0 40px; }
+      header { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 24px; }
+      .brand { display: flex; align-items: center; gap: 14px; }
+      .mark {
+        width: 42px; height: 42px; display: grid; place-items: center;
+        border: 1px solid #3b566d; border-radius: 13px;
+        background: linear-gradient(145deg, #172638, #0d1520);
+        color: var(--cyan); font-weight: 800; letter-spacing: -1px;
+      }
+      h1 { margin: 0; font-size: 20px; letter-spacing: -.02em; }
+      .subtitle { color: var(--muted); font-size: 13px; }
+      .status-pill {
+        display: flex; align-items: center; gap: 9px; padding: 9px 13px;
+        border: 1px solid var(--line); border-radius: 999px; background: #0b111b;
+      }
+      .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--red); box-shadow: 0 0 14px currentColor; }
+      .dot.connected { background: var(--green); color: var(--green); }
+      main { display: grid; grid-template-columns: 1.25fr .75fr; gap: 20px; }
+      .card {
+        border: 1px solid var(--line); border-radius: 22px;
+        background: linear-gradient(160deg, rgba(21,30,44,.96), rgba(11,17,27,.96));
+        box-shadow: 0 18px 55px rgba(0,0,0,.25); overflow: hidden;
+      }
+      .card-head { padding: 20px 22px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; gap: 14px; }
+      .card-head h2 { margin: 0; font-size: 15px; }
+      .card-head span { color: var(--muted); font-size: 12px; }
+      .drive { padding: 28px 22px 24px; }
+      .keys { display: grid; grid-template-columns: repeat(3, 86px); gap: 10px; justify-content: center; }
+      .key {
+        min-height: 68px; border: 1px solid #354861; border-radius: 16px;
+        background: linear-gradient(#1a2636, #111a27); color: var(--text);
+        cursor: pointer; user-select: none; touch-action: none;
+        box-shadow: inset 0 1px rgba(255,255,255,.05), 0 7px 0 #080d14;
+        transition: transform .08s, border-color .08s, background .08s;
+      }
+      .key b { display: block; font-size: 20px; }
+      .key small { color: var(--muted); }
+      .key.active {
+        transform: translateY(5px); border-color: var(--cyan);
+        background: #163638; box-shadow: inset 0 0 0 1px rgba(56,217,197,.2), 0 2px 0 #080d14;
+      }
+      .key.blank { visibility: hidden; }
+      .legend { margin: 26px auto 0; max-width: 500px; display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+      .metric { padding: 12px; border: 1px solid var(--line); border-radius: 13px; background: rgba(4,9,15,.4); }
+      .metric span { display: block; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .08em; }
+      .metric strong { font-size: 14px; font-variant-numeric: tabular-nums; }
+      .side { padding: 20px; display: grid; gap: 12px; align-content: start; }
+      .btn {
+        width: 100%; padding: 13px 15px; border-radius: 13px; border: 1px solid var(--line);
+        background: var(--panel-2); color: var(--text); cursor: pointer; font-weight: 650;
+      }
+      .btn:hover { border-color: #48617e; }
+      .btn.primary { background: var(--cyan); border-color: var(--cyan); color: #05201d; }
+      .btn.arm { background: #1d4b37; border-color: #2d7854; color: #bfffd7; }
+      .btn.danger { background: #4a151c; border-color: #a93441; color: #ffd6da; padding: 18px; font-size: 17px; }
+      .btn:disabled, .key:disabled { opacity: .42; cursor: not-allowed; }
+      .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+      .speed-control {
+        padding: 13px 14px; border: 1px solid var(--line); border-radius: 13px;
+        background: rgba(4,9,15,.4);
+      }
+      .speed-head { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+      .speed-head span { color: var(--muted); }
+      .speed-control input { width: 100%; accent-color: var(--cyan); cursor: pointer; }
+      .notice {
+        margin-top: 8px; padding: 13px 14px; border-left: 3px solid var(--amber);
+        background: rgba(255,200,87,.07); color: #d7c89e; font-size: 12px;
+      }
+      .navigation-card { grid-column: 1 / -1; }
+      .navigation-service-actions {
+        display: flex; align-items: center; justify-content: flex-end;
+        gap: 12px; flex-wrap: wrap;
+      }
+      .navigation-start {
+        width: auto; min-width: 126px; padding: 9px 14px;
+      }
+      .navigation-body { padding: 20px 22px 22px; }
+      .navigation-settings {
+        display: grid; grid-template-columns: minmax(160px, .65fr) 1.35fr;
+        gap: 14px; align-items: stretch;
+      }
+      .distance-control {
+        display: grid; gap: 7px; padding: 13px 14px;
+        border: 1px solid var(--line); border-radius: 13px;
+        background: rgba(4,9,15,.4);
+      }
+      .distance-control span { color: var(--muted); font-size: 12px; }
+      .distance-control input {
+        width: 100%; padding: 10px 11px; border-radius: 9px;
+        border: 1px solid var(--line); background: #0b111b;
+        color: var(--text); font: inherit; font-variant-numeric: tabular-nums;
+      }
+      .navigation-confirm {
+        display: flex; align-items: center; gap: 10px; padding: 13px 14px;
+        border: 1px solid #725d28; border-radius: 13px;
+        background: rgba(255,200,87,.07); color: #e7d8a9;
+      }
+      .navigation-confirm input { width: 18px; height: 18px; accent-color: var(--amber); }
+      .navigation-buttons {
+        display: grid; grid-template-columns: repeat(5, 1fr);
+        gap: 10px; margin-top: 14px;
+      }
+      .navigation-buttons .btn { padding-inline: 8px; }
+      .navigation-buttons .cancel-nav {
+        background: #4a151c; border-color: #a93441; color: #ffd6da;
+      }
+      .navigation-message {
+        min-height: 21px; margin-top: 12px; color: var(--muted); font-size: 12px;
+      }
+      .camera-card { grid-column: 1 / -1; }
+      .camera-card .card-head { align-items: center; }
+      .camera-card .card-head > div:last-child { display: flex; align-items: center; gap: 12px; }
+      .camera-toggle { width: auto; min-width: 104px; padding: 9px 14px; }
+      .camera-stage {
+        position: relative; aspect-ratio: 16 / 9; overflow: hidden;
+        background: #03070b; display: grid; place-items: center;
+      }
+      .camera-stage img {
+        width: 100%; height: 100%; display: block; object-fit: contain;
+        background: #03070b;
+      }
+      .camera-stage img[hidden] { display: none; }
+      .camera-empty {
+        position: absolute; inset: 0; display: grid; place-items: center;
+        color: var(--muted); text-align: center; padding: 24px;
+        background:
+          linear-gradient(rgba(56,217,197,.04) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(56,217,197,.04) 1px, transparent 1px);
+        background-size: 32px 32px;
+      }
+      .camera-empty[hidden] { display: none; }
+      .tag-status {
+        display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;
+        padding: 14px 16px; border-top: 1px solid var(--line);
+      }
+      .tag-status div {
+        padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px;
+        background: rgba(4,9,15,.4);
+      }
+      .tag-status span { display: block; color: var(--muted); font-size: 11px; }
+      .tag-status strong { display: block; margin-top: 2px; font-size: 14px; }
+      .tag-size-row { display: flex; align-items: center; gap: 8px; margin-top: 5px; }
+      .tag-size-row input {
+        min-width: 0; width: 100%; padding: 7px 9px; border-radius: 8px;
+        border: 1px solid var(--line); background: #0b111b; color: var(--text);
+      }
+      .tag-size-row button {
+        padding: 7px 10px; border-radius: 8px; border: 1px solid #2d7854;
+        background: #1d4b37; color: #bfffd7; cursor: pointer; white-space: nowrap;
+      }
+      .tracking-btn {
+        width: 100%; margin-top: 8px; padding: 9px 10px; border-radius: 9px;
+        border: 1px solid #2d7854; background: #1d4b37; color: #bfffd7;
+        cursor: pointer; font-weight: 700;
+      }
+      .tracking-btn.active {
+        border-color: #a93441; background: #4a151c; color: #ffd6da;
+      }
+      .precision-btn {
+        width: 100%; margin-top: 8px; padding: 9px 10px; border-radius: 9px;
+        border: 1px solid #a66f20; background: #432d10; color: #ffe0a3;
+        cursor: pointer; font-weight: 700;
+      }
+      .precision-btn:disabled,
+      .tracking-btn:disabled { opacity: .42; cursor: not-allowed; }
+      .error { min-height: 21px; color: #ff9aa1; font-size: 12px; }
+      .footer { margin-top: 14px; color: var(--muted); font-size: 12px; text-align: center; }
+      kbd { border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; padding: 1px 5px; background: #111925; color: #cfe2f7; }
+      @media (max-width: 780px) {
+        main { grid-template-columns: 1fr; }
+        header { align-items: flex-start; }
+        .keys { grid-template-columns: repeat(3, minmax(72px, 86px)); }
+        .legend { grid-template-columns: 1fr; }
+        .navigation-settings { grid-template-columns: 1fr; }
+        .navigation-buttons { grid-template-columns: repeat(2, 1fr); }
+        .navigation-buttons .cancel-nav { grid-column: 1 / -1; }
+        .tag-status { grid-template-columns: 1fr; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="shell">
+      <header>
+        <div class="brand">
+          <div class="mark">G2</div>
+          <div>
+            <h1>Go2 本地遥控</h1>
+            <div class="subtitle">Mac → Wi‑Fi → WebRTC · 仅限本机访问</div>
+          </div>
+        </div>
+        <div class="status-pill"><i class="dot" id="dot"></i><span id="statusText">未连接</span></div>
+      </header>
+
+      <main>
+        <section class="card">
+          <div class="card-head">
+            <div><h2>移动控制</h2><span>按住移动，松开立即停止</span></div>
+            <span id="armState">未解锁</span>
+          </div>
+          <div class="drive">
+            <div class="keys">
+              <button class="key" data-key="q"><b>Q</b><small>左横移</small></button>
+              <button class="key" data-key="w"><b>W</b><small>前进</small></button>
+              <button class="key" data-key="e"><b>E</b><small>右横移</small></button>
+              <button class="key" data-key="a"><b>A</b><small>左转</small></button>
+              <button class="key" data-key="s"><b>S</b><small>后退</small></button>
+              <button class="key" data-key="d"><b>D</b><small>右转</small></button>
+            </div>
+            <div class="legend">
+              <div class="metric"><span>当前线速度</span><strong id="linearSpeedValue">0.50 m/s</strong></div>
+              <div class="metric"><span>当前转向速度</span><strong id="angularSpeedValue">1.00 rad/s</strong></div>
+              <div class="metric"><span>机载避障</span><strong id="avoidanceState">未确认</strong></div>
+              <div class="metric"><span>当前指令</span><strong id="vector">STOP</strong></div>
+            </div>
+          </div>
+        </section>
+
+        <aside class="card side">
+          <button class="btn primary" id="connectBtn">连接机器狗</button>
+          <div class="row">
+            <button class="btn" id="standBtn" disabled>站立</button>
+            <button class="btn" id="lieBtn" disabled>卧倒</button>
+          </div>
+          <label class="speed-control">
+            <div class="speed-head"><span>运动速度</span><strong id="speedLabel">50%</strong></div>
+            <input id="speedRange" type="range" min="0.1" max="1.0" step="0.1" value="0.5" />
+          </label>
+          <button class="btn arm" id="armBtn" disabled>解锁移动</button>
+          <button class="btn danger" id="estopBtn">■ 急停（空格）</button>
+          <div class="row">
+            <button class="btn" id="reconnectBtn">重新连接</button>
+            <button class="btn" id="disconnectBtn" disabled>断开连接</button>
+          </div>
+          <div class="error" id="error"></div>
+          <div class="notice">
+            页面失焦、WebSocket 断开或 350 ms 未收到指令时，后端会自动停止。
+            请始终保留原装遥控器作为独立急停。
+          </div>
+        </aside>
+
+        <section class="card navigation-card">
+          <div class="card-head">
+            <div>
+              <h2>短距离自主移动</h2>
+              <span>复用本机 7779 导航 · 实时局部地图与里程计闭环</span>
+            </div>
+            <div class="navigation-service-actions">
+              <span id="navigationState">正在检查导航服务…</span>
+              <button class="btn navigation-start" id="navigationStart" type="button">
+                启动导航服务
+              </button>
+            </div>
+          </div>
+          <div class="navigation-body">
+            <div class="navigation-settings">
+              <label class="distance-control">
+                <span>单次移动距离（0.1–2.0 米）</span>
+                <input id="navigationDistance" type="number" min="0.1" max="2" step="0.1" value="0.5" />
+              </label>
+              <label class="navigation-confirm">
+                <input id="navigationSafe" type="checkbox" />
+                <span>我已清空现场并握有原装遥控器，允许发送一次导航目标</span>
+              </label>
+            </div>
+            <div class="navigation-buttons">
+              <button class="btn nav-move" type="button" data-forward="1" data-left="0">前进</button>
+              <button class="btn nav-move" type="button" data-forward="-1" data-left="0">后退</button>
+              <button class="btn nav-move" type="button" data-forward="0" data-left="1">左移</button>
+              <button class="btn nav-move" type="button" data-forward="0" data-left="-1">右移</button>
+              <button class="btn cancel-nav" id="navigationCancel" type="button">立即取消</button>
+            </div>
+            <div class="navigation-message" id="navigationMessage">
+              短距离导航与上方手动解锁互斥；发送后安全确认会自动取消。
+            </div>
+          </div>
+        </section>
+
+        <section class="card camera-card">
+          <div class="card-head">
+            <div><h2>前置摄像头</h2><span>Go2 WebRTC 图传 · 源流帧率</span></div>
+            <div>
+              <span id="cameraState">图传未开启</span>
+              <button class="btn camera-toggle" id="cameraBtn" disabled>开启图传</button>
+            </div>
+          </div>
+          <div class="camera-stage">
+            <img id="cameraFeed" alt="Go2 前置摄像头实时画面" hidden />
+            <div class="camera-empty" id="cameraEmpty">连接机器狗后，点击“开启图传”</div>
+          </div>
+          <div class="tag-status">
+            <div><span>AprilTag 36h11</span><strong id="tagDetection">识别未开启</strong></div>
+            <div><span>检测到的 ID</span><strong id="tagIds">—</strong></div>
+            <div><span>首个标签中心</span><strong id="tagCenter">—</strong></div>
+            <div><span>相机坐标 X / Y / Z</span><strong id="tagPosition">—</strong></div>
+            <div><span>姿态 Roll / Pitch / Yaw</span><strong id="tagRotation">—</strong></div>
+            <div><span>正对角误差 / 中心方位角</span><strong id="tagFacing">—</strong></div>
+            <div>
+              <span>标签黑色外框边长（cm）</span>
+              <div class="tag-size-row">
+                <input id="tagSizeCm" type="number" min="2" max="200" step="0.1" value="15" />
+                <button id="tagSizeBtn" type="button">应用</button>
+              </div>
+            </div>
+            <div>
+              <span>自动跟随 · 目标距离 <b id="trackingTargetDistance">0.4 m</b></span>
+              <strong id="trackingState">关闭</strong>
+              <button class="tracking-btn" id="trackingBtn" type="button" disabled>开启安全跟随</button>
+              <button class="precision-btn" id="precisionTrackingBtn" type="button" disabled>精细跟随（无避障）</button>
+            </div>
+          </div>
+        </section>
+      </main>
+      <div class="footer">键盘：<kbd>W</kbd><kbd>S</kbd> 前后 · <kbd>A</kbd><kbd>D</kbd> 转向 · <kbd>Q</kbd><kbd>E</kbd> 横移 · <kbd>Space</kbd> 急停</div>
+    </div>
+
+    <script>
+      const state = {
+        connected: false,
+        armed: false,
+        estopped: true,
+        arm_token: null,
+      };
+      const held = new Set();
+      let socket;
+      let sendTimer;
+      let cameraOn = false;
+      let resumeCameraAfterReconnect = false;
+      let tagTimer;
+      let trackingRequestPending = false;
+      let armRequestPending = false;
+      let estopRequestPending = false;
+      let statusRefreshPending = false;
+      let navigationReady = false;
+      let navigationStarting = false;
+      let navigationRequestPending = false;
+      let navigationStatusRefreshPending = false;
+
+      const $ = (id) => document.getElementById(id);
+      const buttons = [...document.querySelectorAll(".key")];
+      const navigationButtons = [...document.querySelectorAll(".nav-move")];
+      const direction = {};
+      let linearSpeed = 0.5;
+      let angularSpeed = 1.0;
+
+      function setSpeed(value) {
+        linearSpeed = Math.max(0.1, Math.min(1.0, Number(value) || 0.5));
+        angularSpeed = linearSpeed * 2;
+        Object.assign(direction, {
+          w: [linearSpeed, 0, 0], s: [-linearSpeed, 0, 0],
+          q: [0, linearSpeed, 0], e: [0, -linearSpeed, 0],
+          a: [0, 0, angularSpeed], d: [0, 0, -angularSpeed],
+        });
+        $("speedRange").value = linearSpeed.toFixed(1);
+        $("speedLabel").textContent = `${Math.round(linearSpeed * 100)}%`;
+        $("linearSpeedValue").textContent = `${linearSpeed.toFixed(2)} m/s`;
+        $("angularSpeedValue").textContent = `${angularSpeed.toFixed(2)} rad/s`;
+        localStorage.setItem("go2-speed", linearSpeed.toFixed(1));
+      }
+
+      function render(s = state) {
+        Object.assign(state, s);
+        $("dot").classList.toggle("connected", state.connected);
+        $("statusText").textContent = state.reconnecting
+          ? state.connection_state || "正在重新连接…"
+          : (state.connected
+            ? `已连接 · ${state.robot_ip}`
+            : (state.connection_state || "未连接"));
+        $("armState").textContent = (
+          armRequestPending || state.arm_in_progress
+            ? "正在解锁…"
+            : (state.armed ? "移动已解锁" : "未解锁")
+        );
+        $("avoidanceState").textContent = state.tracking_mode === "precision"
+          ? "精细跟随 · 未接入"
+          : state.avoidance_enabled === true
+          ? (state.avoidance_api_control ? "开启 · API接管" : "开启")
+          : (state.avoidance_enabled === false ? "关闭" : "未确认");
+        $("connectBtn").disabled = state.connected || state.reconnecting;
+        $("reconnectBtn").disabled = state.reconnecting;
+        $("disconnectBtn").disabled = !state.connected && !state.reconnecting;
+        $("standBtn").disabled = !state.connected;
+        $("lieBtn").disabled = !state.connected;
+        $("armBtn").textContent = (
+          armRequestPending || state.arm_in_progress ? "正在解锁…" : "解锁移动"
+        );
+        $("armBtn").disabled = (
+          armRequestPending
+          || state.arm_in_progress
+          || !state.connected
+          || state.armed
+          || state.avoidance_enabled !== true
+        );
+        $("estopBtn").textContent = estopRequestPending
+          ? "■ 急停发送中…"
+          : "■ 急停（空格）";
+        $("cameraBtn").disabled = !state.connected;
+        $("trackingState").textContent = state.tracking_state || "关闭";
+        if (Number.isFinite(state.tracking_target_distance_m)) {
+          $("trackingTargetDistance").textContent =
+            `${state.tracking_target_distance_m.toFixed(1)} m`;
+        }
+        $("trackingBtn").textContent = state.tracking_enabled ? "停止跟随" : "开启安全跟随";
+        $("trackingBtn").classList.toggle("active", Boolean(state.tracking_enabled));
+        $("trackingBtn").disabled = (
+          trackingRequestPending
+          || !state.connected
+          || (!state.armed && !state.tracking_enabled)
+        );
+        $("precisionTrackingBtn").disabled = (
+          trackingRequestPending
+          || !state.connected
+          || !state.armed
+          || state.tracking_enabled
+        );
+        buttons.forEach((b) => b.disabled = !state.armed);
+        updateNavigationControls();
+        if (state.camera_stale && cameraOn) {
+          $("cameraState").textContent = "检测到停帧，准备重连";
+        }
+        if (state.reconnecting && cameraOn) {
+          resumeCameraAfterReconnect = true;
+          stopCamera();
+        } else if (state.connected && resumeCameraAfterReconnect && !cameraOn) {
+          resumeCameraAfterReconnect = false;
+          setTimeout(startCamera, 300);
+        } else if (!state.connected && !state.reconnecting && cameraOn) {
+          stopCamera();
+        }
+      }
+
+      async function api(path, body, timeoutMs = 12000) {
+        $("error").textContent = "";
+        const abortController = new AbortController();
+        const timeout = setTimeout(() => abortController.abort(), timeoutMs);
+        try {
+          const response = await fetch(path, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: body ? JSON.stringify(body) : undefined,
+            signal: abortController.signal,
+          });
+          const data = await response.json();
+          if (!response.ok) throw new Error(data.detail || "请求失败");
+          render(data);
+          return data;
+        } catch (error) {
+          if (error.name === "AbortError") {
+            throw new Error("控制请求超时，请立即使用原装遥控器急停");
+          }
+          throw error;
+        } finally {
+          clearTimeout(timeout);
+        }
+      }
+
+      function connectSocket() {
+        if (socket && socket.readyState < 2) return;
+        socket = new WebSocket(`ws://${location.host}/ws/control`);
+        socket.onclose = () => {
+          stopLocal();
+          if (state.connected) setTimeout(connectSocket, 300);
+        };
+      }
+
+      function vector() {
+        let x = 0, y = 0, yaw = 0;
+        held.forEach((key) => {
+          const d = direction[key];
+          if (d) { x += d[0]; y += d[1]; yaw += d[2]; }
+        });
+        x = Math.max(-1.00, Math.min(1.00, x));
+        y = Math.max(-1.00, Math.min(1.00, y));
+        yaw = Math.max(-2.00, Math.min(2.00, yaw));
+        return { type: "drive", x, y, yaw };
+      }
+
+      function sendDrive() {
+        const v = vector();
+        $("vector").textContent = v.x || v.y || v.yaw
+          ? `${v.x.toFixed(2)}, ${v.y.toFixed(2)}, ${v.yaw.toFixed(2)}`
+          : "STOP";
+        if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(v));
+      }
+
+      function startSending() {
+        clearInterval(sendTimer);
+        sendDrive();
+        sendTimer = setInterval(sendDrive, 80);
+      }
+
+      function stopLocal() {
+        held.clear();
+        buttons.forEach((b) => b.classList.remove("active"));
+        clearInterval(sendTimer);
+        $("vector").textContent = "STOP";
+        if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: "stop" }));
+      }
+
+      function setKey(key, down) {
+        if (!direction[key] || !state.armed) return;
+        down ? held.add(key) : held.delete(key);
+        document.querySelector(`[data-key="${key}"]`)?.classList.toggle("active", down);
+        held.size ? startSending() : stopLocal();
+      }
+
+      document.addEventListener("keydown", (event) => {
+        const key = event.key.toLowerCase();
+        if (key === " ") {
+          event.preventDefault();
+          $("estopBtn").click();
+          return;
+        }
+        if (direction[key]) { event.preventDefault(); setKey(key, true); }
+      });
+      document.addEventListener("keyup", (event) => setKey(event.key.toLowerCase(), false));
+      window.addEventListener("blur", stopLocal);
+      window.addEventListener("pagehide", stopLocal);
+
+      buttons.forEach((button) => {
+        const key = button.dataset.key;
+        button.addEventListener("pointerdown", (e) => { e.preventDefault(); button.setPointerCapture(e.pointerId); setKey(key, true); });
+        button.addEventListener("pointerup", () => setKey(key, false));
+        button.addEventListener("pointercancel", () => setKey(key, false));
+      });
+
+      function showError(error) { $("error").textContent = error.message || String(error); }
+      $("connectBtn").onclick = async () => { try { await api("/api/connect"); connectSocket(); } catch (e) { showError(e); } };
+      $("reconnectBtn").onclick = async () => {
+        stopLocal();
+        resumeCameraAfterReconnect = cameraOn;
+        if (cameraOn) stopCamera();
+        try {
+          await api("/api/reconnect");
+          connectSocket();
+          if (resumeCameraAfterReconnect) {
+            resumeCameraAfterReconnect = false;
+            setTimeout(startCamera, 300);
+          }
+        } catch (e) {
+          showError(e);
+        }
+      };
+      $("disconnectBtn").onclick = async () => { stopLocal(); stopCamera(); try { await api("/api/disconnect"); socket?.close(); } catch (e) { showError(e); } };
+      $("standBtn").onclick = () => api("/api/action", { action: "stand" }).catch(showError);
+      $("lieBtn").onclick = () => { stopLocal(); api("/api/action", { action: "lie" }).catch(showError); };
+      $("armBtn").onclick = async () => {
+        if (armRequestPending) return;
+        armRequestPending = true;
+        render();
+        try {
+          await api("/api/action", {
+            action: "arm",
+            arm_token: state.arm_token,
+          });
+          connectSocket();
+        } catch (error) {
+          showError(error);
+        } finally {
+          armRequestPending = false;
+          render();
+          refreshStatus();
+        }
+      };
+      $("estopBtn").onclick = async () => {
+        stopLocal();
+        if (estopRequestPending) return;
+        estopRequestPending = true;
+        render();
+        try {
+          await api("/api/action", { action: "estop" }, 6000);
+        } catch (error) {
+          showError(error);
+        } finally {
+          estopRequestPending = false;
+          render();
+          refreshStatus();
+        }
+      };
+      $("speedRange").addEventListener("input", (event) => setSpeed(event.target.value));
+
+      function updateNavigationControls() {
+        const safe = $("navigationSafe").checked;
+        const blockedByManualControl = (
+          state.armed
+          || state.arm_in_progress
+          || state.tracking_enabled
+        );
+        navigationButtons.forEach((button) => {
+          button.disabled = (
+            !navigationReady
+            || !safe
+            || blockedByManualControl
+            || navigationRequestPending
+          );
+        });
+        $("navigationDistance").disabled = navigationRequestPending;
+        $("navigationSafe").disabled = navigationRequestPending || blockedByManualControl;
+        $("navigationCancel").disabled = navigationRequestPending && !navigationReady;
+        $("navigationStart").disabled = (
+          navigationReady
+          || navigationStarting
+          || !state.connected
+          || blockedByManualControl
+        );
+        $("navigationStart").textContent = navigationStarting
+          ? "导航启动中…"
+          : (navigationReady ? "导航已启动" : "启动导航服务");
+      }
+
+      async function refreshNavigationStatus() {
+        if (navigationStatusRefreshPending || document.hidden) return;
+        navigationStatusRefreshPending = true;
+        try {
+          const response = await fetch("/api/navigation/status", { cache: "no-store" });
+          const data = await response.json();
+          if (!response.ok) throw new Error(data.detail || "导航服务不可用");
+          navigationReady = Boolean(data.ready);
+          navigationStarting = Boolean(data.starting);
+          $("navigationState").textContent = navigationReady
+            ? `已就绪 · x=${Number(data.x).toFixed(2)}m · y=${Number(data.y).toFixed(2)}m`
+            : (navigationStarting ? "正在启动导航服务…" : "等待机器人位姿");
+        } catch (error) {
+          navigationReady = false;
+          navigationStarting = false;
+          $("navigationState").textContent = "导航服务未连接";
+        } finally {
+          navigationStatusRefreshPending = false;
+          updateNavigationControls();
+        }
+      }
+
+      async function sendNavigationGoal(button) {
+        const distance = Number($("navigationDistance").value);
+        if (!Number.isFinite(distance) || distance < 0.1 || distance > 2.0) {
+          $("navigationMessage").textContent = "移动距离必须在 0.1–2.0 米之间。";
+          return;
+        }
+        if (!$("navigationSafe").checked) return;
+
+        stopLocal();
+        navigationRequestPending = true;
+        $("navigationSafe").checked = false;
+        updateNavigationControls();
+        $("navigationMessage").textContent = "正在发送导航目标…";
+        try {
+          const response = await fetch("/api/navigation/goal", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              forward: Number(button.dataset.forward) * distance,
+              left: Number(button.dataset.left) * distance,
+              confirmed_safe: true,
+            }),
+          });
+          const data = await response.json();
+          if (!response.ok || !data.ok) {
+            throw new Error(data.detail || data.error || "导航目标发送失败");
+          }
+          $("navigationMessage").textContent =
+            `已发送 ${button.textContent} ${distance.toFixed(1)} 米；可随时点击“立即取消”。`;
+        } catch (error) {
+          $("navigationMessage").textContent = error.message || String(error);
+        } finally {
+          navigationRequestPending = false;
+          updateNavigationControls();
+          refreshNavigationStatus();
+        }
+      }
+
+      navigationButtons.forEach((button) => {
+        button.addEventListener("click", () => sendNavigationGoal(button));
+      });
+      $("navigationStart").addEventListener("click", async () => {
+        if (navigationStarting || navigationReady) return;
+        navigationStarting = true;
+        $("navigationMessage").textContent = "正在启动 DimOS 导航，通常需要 20–90 秒…";
+        updateNavigationControls();
+        try {
+          const response = await fetch("/api/navigation/start", { method: "POST" });
+          const data = await response.json();
+          if (!response.ok) throw new Error(data.detail || "导航服务启动失败");
+          navigationStarting = Boolean(data.starting);
+          if (data.ready) {
+            navigationReady = true;
+            $("navigationMessage").textContent = "导航服务已就绪。";
+          }
+        } catch (error) {
+          navigationStarting = false;
+          $("navigationMessage").textContent = error.message || String(error);
+        } finally {
+          updateNavigationControls();
+          refreshNavigationStatus();
+        }
+      });
+      $("navigationSafe").addEventListener("change", updateNavigationControls);
+      $("navigationCancel").addEventListener("click", async () => {
+        stopLocal();
+        $("navigationSafe").checked = false;
+        updateNavigationControls();
+        try {
+          const response = await fetch("/api/navigation/cancel", { method: "POST" });
+          const data = await response.json();
+          if (!response.ok) throw new Error(data.detail || "取消导航失败");
+          $("navigationMessage").textContent = "已取消导航并发送停止命令。";
+        } catch (error) {
+          $("navigationMessage").textContent = error.message || String(error);
+        }
+      });
+
+      function startCamera() {
+        if (!state.connected || cameraOn) return;
+        cameraOn = true;
+        $("cameraBtn").textContent = "关闭画面";
+        $("cameraState").textContent = "正在连接摄像头…";
+        $("cameraEmpty").textContent = "正在等待 Go2 视频帧…";
+        $("cameraEmpty").hidden = false;
+        $("cameraFeed").hidden = true;
+        $("cameraFeed").onload = () => {
+          $("cameraFeed").hidden = false;
+          $("cameraEmpty").hidden = true;
+          $("cameraState").textContent = "实时画面";
+        };
+        $("cameraFeed").onerror = () => {
+          cameraOn = false;
+          $("cameraFeed").hidden = true;
+          $("cameraEmpty").hidden = false;
+          $("cameraEmpty").textContent = "图传连接失败，可点击重试";
+          $("cameraState").textContent = "图传中断";
+          $("cameraBtn").textContent = "重新开启";
+        };
+        $("cameraFeed").src = `/api/camera/stream?t=${Date.now()}`;
+        refreshTags();
+        clearInterval(tagTimer);
+        tagTimer = setInterval(refreshTags, 500);
+      }
+
+      function stopCamera() {
+        if (state.tracking_enabled) {
+          api("/api/apriltag/tracking", { enabled: false }).catch(showError);
+        }
+        cameraOn = false;
+        clearInterval(tagTimer);
+        $("cameraFeed").onload = null;
+        $("cameraFeed").onerror = null;
+        $("cameraFeed").removeAttribute("src");
+        $("cameraFeed").hidden = true;
+        $("cameraEmpty").hidden = false;
+        $("cameraEmpty").textContent = state.connected
+          ? "点击“开启图传”查看实时画面"
+          : "连接机器狗后，点击“开启图传”";
+        $("cameraState").textContent = "图传未开启";
+        $("cameraBtn").textContent = "开启图传";
+        $("tagDetection").textContent = "识别未开启";
+        $("tagIds").textContent = "—";
+        $("tagCenter").textContent = "—";
+        $("tagPosition").textContent = "—";
+        $("tagRotation").textContent = "—";
+        $("tagFacing").textContent = "—";
+      }
+
+      function refreshTags() {
+        if (!cameraOn) return;
+        fetch("/api/apriltag/detections", { cache: "no-store" })
+          .then((response) => response.json())
+          .then((data) => {
+            if (!cameraOn) return;
+            if (document.activeElement !== $("tagSizeCm") && data.tag_size_m) {
+              $("tagSizeCm").value = (data.tag_size_m * 100).toFixed(1);
+            }
+            if (!data.detected) {
+              $("tagDetection").textContent = "未检测到标签";
+              $("tagIds").textContent = "—";
+              $("tagCenter").textContent = "—";
+              $("tagPosition").textContent = "—";
+              $("tagRotation").textContent = "—";
+              $("tagFacing").textContent = "—";
+              return;
+            }
+            $("tagDetection").textContent = `检测到 ${data.tags.length} 个`;
+            $("tagIds").textContent = data.tags.map((tag) => tag.id).join(", ");
+            const center = data.tags[0].center_px;
+            $("tagCenter").textContent = `${center.x}, ${center.y} px`;
+            const tag = data.tags[0];
+            if (tag.pose_valid) {
+              const p = tag.camera_position_m;
+              const r = tag.rpy_deg;
+              $("tagPosition").textContent = `${p.x}, ${p.y}, ${p.z} m`;
+              $("tagRotation").textContent = `${r.roll}°, ${r.pitch}°, ${r.yaw}°`;
+              $("tagFacing").textContent = (
+                `${tag.facing_yaw_deg > 0 ? "+" : ""}${tag.facing_yaw_deg}°`
+                + ` / ${tag.bearing_deg > 0 ? "+" : ""}${tag.bearing_deg}°`
+                + "（容差 ±5°）"
+              );
+            } else {
+              $("tagPosition").textContent = "位姿计算失败";
+              $("tagRotation").textContent = "—";
+              $("tagFacing").textContent = "—";
+            }
+          })
+          .catch(() => {
+            $("tagDetection").textContent = "识别状态不可用";
+          });
+      }
+
+      async function setTagSize() {
+        const sizeCm = Number($("tagSizeCm").value);
+        if (!Number.isFinite(sizeCm) || sizeCm < 2 || sizeCm > 200) {
+          showError(new Error("标签边长必须在 2–200 cm 之间"));
+          return;
+        }
+        try {
+          const response = await fetch("/api/apriltag/config", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ tag_size_m: sizeCm / 100 }),
+          });
+          const data = await response.json();
+          if (!response.ok) throw new Error(data.detail || "标签尺寸设置失败");
+          $("tagSizeCm").value = (data.tag_size_m * 100).toFixed(1);
+          $("error").textContent = "";
+        } catch (error) {
+          showError(error);
+        }
+      }
+
+      $("cameraBtn").onclick = () => cameraOn ? stopCamera() : startCamera();
+      $("trackingBtn").onclick = async () => {
+        if (trackingRequestPending) return;
+        const enabling = !state.tracking_enabled;
+        if (enabling && !cameraOn) startCamera();
+        trackingRequestPending = true;
+        render();
+        try {
+          await api("/api/apriltag/tracking", {
+            enabled: enabling,
+            mode: "safe",
+          });
+        } catch (error) {
+          showError(error);
+        } finally {
+          trackingRequestPending = false;
+          render();
+          refreshStatus();
+        }
+      };
+      $("precisionTrackingBtn").onclick = async () => {
+        if (trackingRequestPending) return;
+        const confirmed = window.confirm(
+          "精细跟随会暂时绕过机载避障，并切换到短脉冲微动。"
+          + "\n\n请确认场地已清空，并准备好原装遥控器急停。"
+        );
+        if (!confirmed) return;
+        if (!cameraOn) startCamera();
+        trackingRequestPending = true;
+        render();
+        try {
+          await api("/api/apriltag/tracking", {
+            enabled: true,
+            mode: "precision",
+            confirm_no_avoidance: true,
+          });
+        } catch (error) {
+          showError(error);
+        } finally {
+          trackingRequestPending = false;
+          render();
+          refreshStatus();
+        }
+      };
+      $("tagSizeBtn").onclick = setTagSize;
+      $("tagSizeCm").addEventListener("keydown", (event) => {
+        if (event.key === "Enter") setTagSize();
+      });
+
+      setSpeed(localStorage.getItem("go2-speed") || 0.5);
+      function refreshStatus() {
+        if (statusRefreshPending || document.hidden) return;
+        statusRefreshPending = true;
+        const abortController = new AbortController();
+        const timeout = setTimeout(() => abortController.abort(), 2500);
+        fetch("/api/status", {
+          cache: "no-store",
+          signal: abortController.signal,
+        })
+          .then((r) => r.json())
+          .then(render)
+          .catch((error) => {
+            if (error.name !== "AbortError") showError(error);
+          })
+          .finally(() => {
+            clearTimeout(timeout);
+            statusRefreshPending = false;
+          });
+      }
+
+      refreshStatus();
+      refreshNavigationStatus();
+      setInterval(refreshStatus, 1500);
+      setInterval(refreshNavigationStatus, 1500);
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden) refreshStatus();
+      });
+      connectSocket();
+    </script>
+  </body>
+</html>

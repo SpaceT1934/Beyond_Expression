@@ -1,0 +1,22 @@
+[Unit]
+Description=Beyond Expression Agent Wallboard
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ubuntu
+WorkingDirectory=/opt/beyond-expression-wallboard/current
+Environment=NODE_ENV=production
+Environment=HOST=127.0.0.1
+Environment=PORT=3005
+Environment=WALLBOARD_BASE_PATH=/wallboard
+Environment=PATH=/opt/beyond-expression-wallboard/runtime/node/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin
+ExecStart=/opt/beyond-expression-wallboard/runtime/node/bin/npm run start -- --host 127.0.0.1 --port 3005
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,17 @@
+.DS_Store
+node_modules/
+dist/
+.next/
+out/
+releases/
+.vinext/
+.wrangler/
+__pycache__/
+*.py[cod]
+*.apk
+.env
+.env.*
+!.env.example
+android/.gradle/
+android/build/
+android/app/build/
