@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>表达无界 · Beyond Expression</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    :root {
+      --ink: #17152b;
+      --night: #211d3a;
+      --panel: #30294f;
+      --panel-light: #443b68;
+      --paper: #fff4d2;
+      --muted: #b7aecf;
+      --green: #75f08d;
+      --green-dark: #27724b;
+      --yellow: #ffd65a;
+      --red: #ff6b72;
+      --cyan: #6de8e5;
+      --pixel: 4px;
+    }
+    html { background: var(--ink); }
+    body {
+      position: relative;
+      font-family: "SFMono-Regular", Consolas, "Liberation Mono", "Courier New", monospace;
+      background:
+        linear-gradient(90deg, #ffffff06 1px, transparent 1px),
+        linear-gradient(#ffffff06 1px, transparent 1px),
+        var(--night);
+      background-size: 24px 24px;
+      color: var(--paper);
+      display: flex; flex-direction: column; align-items: center;
+      min-height: 100vh; padding: 24px 14px 36px;
+      overflow-x: hidden;
+    }
+    body::before {
+      content: "";
+      position: fixed; inset: 0; pointer-events: none; z-index: 99;
+      background: repeating-linear-gradient(
+        to bottom,
+        transparent 0,
+        transparent 3px,
+        #09071618 3px,
+        #09071618 4px
+      );
+    }
+    .shell { width: 100%; max-width: 680px; }
+    .masthead {
+      display: flex; align-items: flex-end; justify-content: space-between;
+      gap: 16px; margin-bottom: 14px;
+    }
+    .eyebrow {
+      display: inline-block; padding: 4px 8px; margin-bottom: 8px;
+      color: var(--ink); background: var(--yellow);
+      font-size: 0.65rem; font-weight: 900; letter-spacing: 0.12em;
+      box-shadow: 4px 4px 0 var(--ink);
+    }
+    h1 {
+      max-width: 500px; color: var(--paper);
+      font-size: clamp(1.15rem, 4.5vw, 1.8rem);
+      line-height: 1.2; letter-spacing: 0.04em;
+      text-shadow: 3px 3px 0 #755091;
+    }
+    .live-badge {
+      flex: 0 0 auto; padding: 7px 9px;
+      border: 3px solid var(--paper); background: var(--ink);
+      color: var(--green); font-size: 0.68rem; font-weight: 900;
+      box-shadow: 4px 4px 0 #755091;
+    }
+    .live-dot {
+      display: inline-block; width: 8px; height: 8px; margin-right: 5px;
+      background: var(--green); box-shadow: 0 0 0 2px var(--green-dark);
+      animation: blink 1.1s steps(1) infinite;
+    }
+    @keyframes blink { 50% { opacity: 0; } }
+
+    .container {
+      position: relative; width: 100%;
+      overflow: hidden; background: #100f1d;
+      border: var(--pixel) solid var(--paper);
+      outline: var(--pixel) solid var(--ink);
+      box-shadow: 10px 10px 0 #755091;
+    }
+    .container::before {
+      content: "CAM_01";
+      position: absolute; top: 10px; right: 10px; z-index: 3;
+      padding: 4px 7px; color: var(--paper); background: var(--ink);
+      border: 2px solid var(--paper); font-size: 0.62rem; font-weight: 900;
+      letter-spacing: 0.12em; pointer-events: none;
+    }
+    .container::after {
+      content: "";
+      position: absolute; inset: 8px; z-index: 2; pointer-events: none;
+      border: 2px dashed #fff4d244;
+    }
+    video, canvas { width: 100%; display: block; }
+    video {
+      position: relative; z-index: 0;
+      min-height: 260px; object-fit: cover;
+      transform: scaleX(-1);
+      filter: saturate(0.85) contrast(1.08);
+    }
+    canvas {
+      position: absolute; z-index: 1; top: 0; left: 0;
+      pointer-events: none;
+    }
+
+    .hint {
+      display: flex; align-items: center; gap: 8px;
+      margin: 18px 0 10px; color: var(--muted);
+      font-size: 0.72rem; line-height: 1.5;
+    }
+    .hint::before {
+      content: "TIP"; padding: 3px 6px; color: var(--ink);
+      background: var(--cyan); font-weight: 900;
+      box-shadow: 3px 3px 0 var(--ink);
+    }
+    .cards {
+      width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 12px;
+    }
+    .card {
+      position: relative; overflow: hidden;
+      min-height: 132px; background: var(--panel);
+      padding: 17px 14px 14px; text-align: left;
+      border: var(--pixel) solid var(--ink);
+      box-shadow: inset -5px -5px 0 #241f3f, inset 5px 5px 0 var(--panel-light),
+                  6px 6px 0 var(--ink);
+      transition: transform 80ms steps(2), background 80ms steps(2);
+    }
+    .card.active {
+      background: var(--green-dark); border-color: var(--paper);
+      box-shadow: inset -5px -5px 0 #185337, inset 5px 5px 0 #4d9a62,
+                  6px 6px 0 var(--green);
+      transform: translate(-2px, -2px);
+    }
+    .card::after {
+      content: ""; position: absolute; width: 10px; height: 10px;
+      right: 12px; top: 12px; background: #766b92;
+      box-shadow: 0 14px 0 #766b92;
+    }
+    .card.active::after { background: var(--green); box-shadow: 0 14px 0 var(--green); }
+    .card .emoji {
+      float: left; display: grid; place-items: center;
+      width: 60px; height: 60px; margin-right: 12px;
+      background: var(--ink); border: 3px solid var(--paper);
+      font-size: 2rem; image-rendering: pixelated;
+      box-shadow: 4px 4px 0 #755091;
+    }
+    .card .label {
+      padding-top: 8px; color: var(--paper);
+      font-size: 0.98rem; font-weight: 900; letter-spacing: 0.04em;
+    }
+    .card .status {
+      display: inline-block; margin-top: 9px; padding: 3px 6px;
+      min-width: 42px; color: var(--cyan); background: var(--ink);
+      font-size: 0.68rem; font-weight: 900; text-align: center;
+    }
+    .card .key {
+      clear: both; padding-top: 13px; color: var(--muted);
+      font-size: 0.62rem; letter-spacing: 0.08em;
+    }
+
+    .log {
+      width: 100%; margin-top: 16px;
+      background: var(--ink);
+      border: var(--pixel) solid #756b91;
+      padding: 10px 12px; max-height: 104px; overflow-y: auto;
+      font-size: 0.68rem; line-height: 1.55; color: var(--muted);
+      box-shadow: 6px 6px 0 #100f1d;
+      scrollbar-color: var(--cyan) var(--ink);
+    }
+    .log::before {
+      content: "> SYSTEM_LOG"; display: block; margin-bottom: 5px;
+      color: var(--yellow); font-weight: 900; letter-spacing: 0.08em;
+    }
+    .log .entry { padding: 2px 0; border-bottom: 2px dotted #443b68; }
+    .log .entry strong { color: var(--green); }
+    .footer {
+      margin-top: 16px; color: #807698; font-size: 0.58rem;
+      text-align: center; letter-spacing: 0.12em;
+    }
+
+    @media (max-width: 520px) {
+      body { padding: 16px 10px 28px; }
+      .masthead { align-items: flex-start; }
+      .live-badge { font-size: 0; padding: 7px; }
+      .live-dot { margin: 0; }
+      video { min-height: 235px; }
+      .cards { gap: 8px; }
+      .card { min-height: 148px; padding: 13px 10px 11px; }
+      .card .emoji {
+        float: none; width: 52px; height: 52px; margin: 0 0 8px;
+        font-size: 1.7rem;
+      }
+      .card .label { padding-top: 0; font-size: 0.85rem; }
+      .card .status { margin-top: 6px; }
+      .card .key { padding-top: 9px; font-size: 0.55rem; }
+      .hint { align-items: flex-start; font-size: 0.64rem; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .live-dot { animation: none; }
+    }
+  </style>
+</head>
+<body>
+
+  <main class="shell">
+    <header class="masthead">
+      <div>
+        <div class="eyebrow">BEYOND EXPRESSION</div>
+        <h1>表达无界</h1>
+      </div>
+      <div class="live-badge"><span class="live-dot"></span>LIVE</div>
+    </header>
+
+    <div class="container">
+      <video id="video" autoplay playsinline></video>
+      <canvas id="canvas"></canvas>
+    </div>
+
+    <p class="hint">手握杯状举到嘴边 / 手指伸直送到嘴边</p>
+
+    <div class="cards">
+      <div class="card" id="card-drink">
+        <div class="emoji">🥤</div><div class="label">想喝水</div>
+        <div class="status" id="sta-drink">—</div>
+        <div class="key">CUP SHAPE · NEAR FACE</div>
+      </div>
+      <div class="card" id="card-eat">
+        <div class="emoji">🍚</div><div class="label">想吃饭</div>
+        <div class="status" id="sta-eat">—</div>
+        <div class="key">OPEN HAND · NEAR FACE</div>
+      </div>
+    </div>
+
+    <div class="log" id="log"><div class="entry">⏳ 加载模型中…</div></div>
+    <div class="footer">LOCAL VISION SYSTEM · DATA STAYS ON DEVICE</div>
+  </main>
+
+  <script src="models/hands.js"></script>
+  <script src="models/face_detection.js"></script>
+
+  <script>
+  (() => {
+    const video  = document.getElementById("video");
+    const canvas = document.getElementById("canvas");
+    const ctx    = canvas.getContext("2d");
+    const logEl  = document.getElementById("log");
+
+    const cardDrink = document.getElementById("card-drink");
+    const cardEat   = document.getElementById("card-eat");
+    const staDrink  = document.getElementById("sta-drink");
+    const staEat    = document.getElementById("sta-eat");
+
+    const CONFIRM = 6, COOLDOWN = 2000;
+    // Hand must be within this fraction of frame-width from face center
+    const MOUTH_RANGE = 0.2;
+
+    let confirmed = null, candidate = null, candFrames = 0;
+    let lastFire = 0, lastFireLabel = null;
+    let faceCenter = null;      // {x, y} — face bbox center (mouth approx)
+    let handLM = null;
+
+    function addLog(emoji, msg) {
+      const d = document.createElement("div");
+      d.className = "entry";
+      d.innerHTML = `${emoji} <strong>${new Date().toLocaleTimeString()}</strong> — ${msg}`;
+      logEl.prepend(d);
+      while (logEl.children.length > 10) logEl.lastChild.remove();
+    }
+
+    // ── distance from hand wrist to face center ──
+    function handToFace(lm, fc) {
+      if (!fc) return 999;
+      return Math.hypot(lm[0].x - fc.x, lm[0].y - fc.y);
+    }
+
+    // ── hand openness: wrist→middleTip / wrist→middleMcp ──
+    // open hand ≈ 2–3×,  fist ≈ 1×  (rotation-invariant)
+    function handOpenness(lm) {
+      const d = (a, b) => Math.hypot(
+        lm[a].x - lm[b].x, lm[a].y - lm[b].y, lm[a].z - lm[b].z
+      );
+      const base = d(0, 9);  // wrist → middle finger MCP
+      const span = d(0, 12); // wrist → middle finger tip
+      if (base < 0.001) return 0.5;
+      // Normalise: 1.0 = fist, 3.0+ = wide open
+      const raw = span / base;
+      return Math.max(0, Math.min(1, (raw - 1.0) / 2.0));
+    }
+
+    function classify(lm, fc) {
+      const dist = handToFace(lm, fc);
+      if (dist > MOUTH_RANGE) return null;
+      const openness = handOpenness(lm);
+      // 🥤 drink: hand in fist/curled shape
+      if (openness < 0.35) return "drink";
+      // 🍚 eat:   hand open, fingers extended
+      if (openness > 0.55) return "eat";
+      return null;
+    }
+
+    // ── draw each frame ──────────────────────
+    function draw() {
+      canvas.width  = video.videoWidth  || 640;
+      canvas.height = video.videoHeight || 480;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      const lm = handLM, fc = faceCenter;
+      const w = canvas.width, h = canvas.height;
+      const now = performance.now();
+      // The video is mirrored with CSS. Mirror landmark x-coordinates once
+      // on the untransformed canvas so the skeleton stays aligned with it.
+      const px = (x) => (1 - x) * w;
+
+      // ── face bounding box ──
+      if (fc) {
+        const rx = px(fc.x), ry = fc.y * h;
+        // range ring
+        ctx.strokeStyle = "#ffffff33"; ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(rx, ry, MOUTH_RANGE * w, 0, Math.PI * 2);
+        ctx.stroke();
+        // face center dot
+        ctx.fillStyle = "#ff6b6b";
+        ctx.beginPath(); ctx.arc(rx, ry, 8, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#fff";
+        ctx.font = "11px -apple-system, sans-serif";
+        ctx.fillText("脸", rx + 12, ry + 4);
+      }
+
+      // ── hand skeleton ──
+      if (lm) {
+        const lines = [
+          [0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],
+          [0,9],[9,10],[10,11],[11,12],[0,13],[13,14],[14,15],[15,16],
+          [0,17],[17,18],[18,19],[19,20],[5,9],[9,13],[13,17],
+        ];
+        // Dark underlay keeps the neon skeleton readable on bright video.
+        for (const [a,b] of lines) {
+          ctx.beginPath();
+          ctx.moveTo(px(lm[a].x), lm[a].y * h);
+          ctx.lineTo(px(lm[b].x), lm[b].y * h);
+          ctx.strokeStyle = "#17152b"; ctx.lineWidth = 7;
+          ctx.stroke();
+          ctx.strokeStyle = "#75f08d"; ctx.lineWidth = 4;
+          ctx.stroke();
+        }
+        for (let i = 0; i < 21; i++) {
+          const isTip = [4,8,12,16,20].includes(i);
+          ctx.fillStyle = i === 0 ? "#4ade80" : isTip ? "#ff6b6b" : "#fff";
+          const r = isTip || i === 0 ? 6 : 4;
+          ctx.beginPath(); ctx.arc(px(lm[i].x), lm[i].y * h, r + 2, 0, Math.PI * 2);
+          ctx.fillStyle = "#17152b"; ctx.fill();
+          ctx.beginPath(); ctx.arc(px(lm[i].x), lm[i].y * h, r, 0, Math.PI * 2);
+          ctx.fillStyle = i === 0 ? "#75f08d" : isTip ? "#ff6b72" : "#fff4d2";
+          ctx.fill();
+        }
+
+        // line from wrist to face
+        if (fc) {
+          const dist = handToFace(lm, fc);
+          ctx.strokeStyle = dist < MOUTH_RANGE ? "#4ade80" : "#ffffff44";
+          ctx.lineWidth = 2; ctx.setLineDash([6, 4]);
+          ctx.beginPath();
+          ctx.moveTo(px(lm[0].x), lm[0].y * h);
+          ctx.lineTo(px(fc.x), fc.y * h);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+      }
+
+      // ── HUD ──
+      if (lm && fc) {
+        const dist = handToFace(lm, fc);
+        const open = handOpenness(lm);
+        const gest = classify(lm, fc);
+
+        const lines = [
+          `距脸:${dist.toFixed(2)} 开度:${open.toFixed(2)}`,
+        ];
+        if (gest) lines.push(gest === "drink" ? "🥤 想喝水" : "🍚 想吃饭");
+        if (candidate && candFrames > 0)
+          lines.push(`${candidate==="drink"?"🥤":"🍚"} ${candFrames}/${CONFIRM}`);
+
+        ctx.font = "bold 15px -apple-system, sans-serif";
+        const tw = Math.max(...lines.map(l => ctx.measureText(l).width));
+        ctx.fillStyle = "rgba(0,0,0,0.7)";
+        ctx.fillRect(6, 6, tw + 20, lines.length * 22 + 10);
+        ctx.fillStyle = "#4ade80";
+        lines.forEach((l, i) => ctx.fillText(l, 16, 26 + i * 22));
+      }
+
+      // ── state machine ──
+      if (lm && fc) {
+        const gesture = classify(lm, fc);
+        if (gesture) {
+          if (candidate === gesture) { candFrames++; }
+          else { candidate = gesture; candFrames = 1; }
+        } else {
+          candFrames = Math.max(0, candFrames - 3);
+          if (candFrames === 0) candidate = null;
+        }
+        staDrink.textContent = candidate === "drink" ? `×${candFrames}/${CONFIRM}` : "—";
+        staEat.textContent   = candidate === "eat"   ? `×${candFrames}/${CONFIRM}` : "—";
+
+        const inCd = (lastFireLabel === candidate && now - lastFire < COOLDOWN);
+        if (candidate && candFrames >= CONFIRM && !inCd) {
+          confirmed = candidate;
+          lastFire = now; lastFireLabel = candidate;
+          addLog(candidate === "drink" ? "🥤" : "🍚",
+                 candidate === "drink" ? "想喝水！" : "想吃饭！");
+          cardDrink.classList.toggle("active", candidate === "drink");
+          cardEat.classList.toggle("active", candidate === "eat");
+        }
+        if (confirmed && now - lastFire > 3000) {
+          confirmed = null;
+          cardDrink.classList.remove("active");
+          cardEat.classList.remove("active");
+        }
+      }
+
+      requestAnimationFrame(draw);
+    }
+
+    // ── init ────────────────────────────────
+    async function start() {
+      addLog("🔍", "step1: 检查 window.Hands=" + (typeof window.Hands));
+      addLog("🔍", "step1: 检查 window.FaceDetection=" + (typeof window.FaceDetection));
+      const Hands = window.Hands;
+      const FaceDetection = window.FaceDetection;
+      if (!Hands)  { addLog("🔴", "Hands 未加载 — 刷新试试"); return; }
+      if (!FaceDetection) { addLog("🔴", "FaceDetection 未加载"); return; }
+
+      addLog("⏳", "step2: 初始化模型，加载权重…");
+
+      // Cache-bust model assets whenever their binary versions change.
+      const ASSET_VERSION = "20260725-3";
+      const modelFile = (f) => `models/${f}?v=${ASSET_VERSION}`;
+      let hands, face;
+      try {
+        hands = new Hands({ locateFile: modelFile });
+        addLog("🔍", "step3: Hands 对象创建成功");
+        hands.setOptions({
+          maxNumHands: 1, modelComplexity: 0,
+          minDetectionConfidence: 0.5, minTrackingConfidence: 0.3,
+        });
+        addLog("🔍", "step4: Hands setOptions 完成");
+      } catch(e) { addLog("🔴", "Hands init error: " + e.message); return; }
+
+      try {
+        face = new FaceDetection({ locateFile: modelFile });
+        addLog("🔍", "step5: FaceDetection 对象创建成功");
+        face.setOptions({ model: "short", minDetectionConfidence: 0.5 });
+        addLog("🔍", "step6: FaceDetection setOptions 完成");
+      } catch(e) { addLog("🔴", "Face init error: " + e.message); return; }
+
+      let handResult = null, faceResult = null;
+      hands.onResults((r) => { handResult = r; });
+      face.onResults((r) => { faceResult = r; });
+      addLog("🔍", "step7: onResults 绑定完成");
+
+      // Both legacy MediaPipe solutions export the same WASM factory name.
+      // Initialising them one at a time prevents their loaders from racing.
+      try {
+        addLog("⏳", "step8: 加载手部 WASM…");
+        await hands.initialize();
+        addLog("✅", "step9: 手部模型已加载");
+      } catch (e) {
+        addLog("🔴", "手部模型加载失败: " + e.message);
+        return;
+      }
+
+      try {
+        addLog("🔍", "step10: 请求摄像头…");
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { width: 640, height: 480, facingMode: "user" },
+        });
+        video.srcObject = stream;
+        await video.play();
+        addLog("✅", "step11: 摄像头已启动");
+      } catch (e) { addLog("🔴", "摄像头: " + e.message); return; }
+
+      // Build the complete hands graph before the second legacy solution
+      // replaces the shared global WASM factory.
+      try {
+        addLog("⏳", "step12: 手部模型首帧预热…");
+        await hands.send({ image: video });
+        addLog("✅", "step13: 手部追踪已就绪");
+      } catch (e) {
+        addLog("🔴", "手部模型预热失败: " + e.message);
+        return;
+      }
+
+      try {
+        addLog("⏳", "step14: 加载人脸 WASM…");
+        await face.initialize();
+        await face.send({ image: video });
+        addLog("✅", "step15: 人脸追踪已就绪");
+      } catch (e) {
+        addLog("🟠", "人脸模型加载失败，将仅显示手部骨架: " + e.message);
+        face = null;
+      }
+
+      addLog("🟢", "就绪 — 红色=脸  绿色=手  虚线=距离");
+
+      // Detection loop. Keep legacy WASM calls serial as well.
+      let busy = false;
+      let handsFailed = false, faceFailed = false;
+      async function loop() {
+        if (!busy) {
+          busy = true;
+          if (!handsFailed) {
+            try {
+              await hands.send({ image: video });
+            } catch (e) {
+              handsFailed = true;
+              addLog("🔴", "手部模型运行失败: " + e.message);
+            }
+          }
+          if (face && !faceFailed) {
+            try {
+              await face.send({ image: video });
+            } catch (e) {
+              faceFailed = true;
+              addLog("🟠", "人脸模型运行失败: " + e.message);
+            }
+          }
+
+          // Hands
+          if (handResult?.multiHandLandmarks?.length) {
+            handLM = handResult.multiHandLandmarks[0];
+          } else {
+            handLM = null;
+          }
+
+          // Face → center of first detected face ≈ mouth area
+          if (faceResult?.detections?.length) {
+            const box = faceResult.detections[0].boundingBox;
+            faceCenter = {
+              x: box.xCenter,
+              // Face bbox upper = forehead, we want mouth (lower portion)
+              y: box.yCenter + box.height * 0.15,
+            };
+          } else {
+            faceCenter = null;
+          }
+
+          busy = false;
+        }
+        requestAnimationFrame(loop);
+      }
+
+      requestAnimationFrame(draw);
+      requestAnimationFrame(loop);
+    }
+
+    if (document.readyState === "complete") start();
+    else window.addEventListener("load", start);
+  })();
+  </script>
+</body>
+</html>
